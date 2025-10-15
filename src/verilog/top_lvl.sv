@@ -2,28 +2,56 @@
  * This top_level module integrates the controller, memory, adder, and result buffer to form a complete calculator system.
  * It handles memory reads/writes, arithmetic operations, and result buffering.
  */
-module top_lvl import calculator_pkg::*; (
-    input  logic                 clk,
-    input  logic                 rst,
+module top_lvl
+  import calculator_pkg::*;
+(
+    input logic clk,
+    input logic rst,
 
     // Memory Config
-    input  logic [ADDR_W-1:0]    read_start_addr,
-    input  logic [ADDR_W-1:0]    read_end_addr,
-    input  logic [ADDR_W-1:0]    write_start_addr,
-    input  logic [ADDR_W-1:0]    write_end_addr
-    
+    input logic [ADDR_W-1:0] read_start_addr,
+    input logic [ADDR_W-1:0] read_end_addr,
+    input logic [ADDR_W-1:0] write_start_addr,
+    input logic [ADDR_W-1:0] write_end_addr
+
 );
 
-    //Any wires, combinational assigns, etc should go at the top for visibility
-   
-    //TODO: Finish instantiation of your controller module
-	controller u_ctrl ();
+  //Any wires, combinational assigns, etc should go at the top for visibility
+  logic [MEM_WORD_SIZE-1:0] buff_result;
+  logic [DATA_W-1:0] op_a, op_b;
+  logic [DATA_W-1:0] sum_o;
+  logic bank_select;
+  logic write, read;
+  logic [ADDR_W-1:0] w_addr, r_addr;
+  logic [MEM_WORD_SIZE-1:0] r_data;
+  logic [MEM_WORD_SIZE-1:0] w_data;
 
-    //TODO: Look at the sky130_sram_2kbyte_1rw1r_32x512_8 module and instantiate it using variables defined above.
-    // Note: This module has two ports, port 0 for read and write and port 1 for read only. We are using port 0 writing and port 1 for reading in this design.    
-    // we have provided all of the input ports of SRAM_A, which you will need to connect to calculator ports inside the parentheses. 
-    // Your instantiation for SRAM_A will be similar to SRAM_B. 
-  	/*
+
+  //TODO: Finish instantiation of your controller module
+  controller u_ctrl (
+      .read_start_addr (read_start_addr),
+      .read_end_addr   (read_end_addr),
+      .write_start_addr(write_start_addr),
+      .write_end_addr  (write_end_addr),
+      .clk_i           (clk),
+      .rst_i           (rst),
+      .write           (write),
+      .w_addr          (w_addr),
+      .w_data          (w_data),
+      .read            (read),
+      .r_addr          (r_addr),
+      .r_data          (),
+      .buffer_control  (bank_select),
+      .op_a            (op_a),
+      .op_b            (op_b),
+      .buff_result     (buff_result)
+  );
+
+  //TODO: Look at the sky130_sram_2kbyte_1rw1r_32x512_8 module and instantiate it using variables defined above.
+  // Note: This module has two ports, port 0 for read and write and port 1 for read only. We are using port 0 writing and port 1 for reading in this design.    
+  // we have provided all of the input ports of SRAM_A, which you will need to connect to calculator ports inside the parentheses. 
+  // Your instantiation for SRAM_A will be similar to SRAM_B. 
+  /*
      * .clk0 : sram macro clock input. Connect to same clock as controller.sv. 
      * .csb0 : chip select, active low. Set low when you want to write. Refer to sky130_sram instantiation to see what value to use for both read and write operations in port 0.
      * .web0 : write enable, active low. Set low when you want to write.  Refer to sky130_sram instantiation to see what value to use for both read and write operations in port 0.
@@ -36,33 +64,49 @@ module top_lvl import calculator_pkg::*; (
      * .addr1 : address to read from. You will supply this value. 
      * .dout1 : data output from the SRAM macro port.
      */
-  	
-      sky130_sram_2kbyte_1rw1r_32x512_8 sram_A (
-        .clk0   (),  
-        .csb0   (),
-        .web0   (), 
-        .wmask0 (), 
-        .addr0  (), 
-        .din0   (),
-        .dout0  (), 
-        .clk1   (), 
-        .csb1   (), 
-        .addr1  (), 
-        .dout1  () 
-    );
 
-  
-    //TODO: Instantiate the second SRAM for the upper half of the memory.
-    sky130_sram_2kbyte_1rw1r_32x512_8 sram_B ();
-  	
-  	//TODO: Finish instantiation of your adder module
-    adder32 u_adder (
+  sky130_sram_2kbyte_1rw1r_32x512_8 sram_A (
+      .clk0   (clk),
+      .csb0   (~write),  // active low chip select for write
+      .web0   (~write),  // active low write enable
+      .wmask0 (4'hF),
+      .addr0  (w_addr),
+      .din0   (w_data[31:0]),
+      .dout0  (), // not used
+      .clk1   (clk),
+      .csb1   (~read),
+      .addr1  (r_addr),
+      .dout1  (r_data[31:0])
+  );
 
-    );
- 
-    //TODO: Finish instantiation of your result buffer
-    result_buffer u_resbuf (
-      
-    );
+  sky130_sram_2kbyte_1rw1r_32x512_8 sram_B (
+      .clk0   (clk),
+      .csb0   (~write),  // active low chip select for write
+      .web0   (~write),  // active low write enable
+      .wmask0 (4'hF),
+      .addr0  (w_addr),
+      .din0   (w_data[63:32]),
+      .dout0  (), // not used
+      .clk1   (clk),
+      .csb1   (~read),
+      .addr1  (r_addr),
+      .dout1  (r_data[63:32])
+  );
+
+  //TODO: Finish instantiation of your adder module
+  adder32 u_adder (
+      .a_i  (op_a),
+      .b_i  (op_b),
+      .sum_o(sum_o)
+  );
+
+  //TODO: Finish instantiation of your result buffer
+  result_buffer u_resbuf (
+      .clk_i   (clk),
+      .rst_i   (rst),
+      .result_i(sum_o),
+      .loc_sel (bank_select),
+      .buffer_o(buff_result)
+  );
 
 endmodule
