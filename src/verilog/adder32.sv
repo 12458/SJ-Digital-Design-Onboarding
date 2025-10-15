@@ -24,7 +24,7 @@ module adder32 import calculator_pkg::*; (
                 .cin (carry[i]),
                 .s (sum_o[i]),
                 .cout(carry[i] + 1)
-            )
+            );
         end
     endgenerate
 
