@@ -37,6 +37,7 @@ module controller
 
   //See calculator_pkg.sv for state_t enum definition
   state_t state, next;
+  logic have_a;
 
   //State reg, other registers as needed
   always_ff @(posedge clk_i) begin
@@ -48,14 +49,22 @@ module controller
   always_comb begin
     unique case (state)
       S_IDLE: next = S_READ;
-      S_READ: next = S_ADD;
+      S_READ: begin
+        read = 1'b1;
+        r_addr = rd_ptr;
+        next = S_ADD;
+      end
       S_ADD:
       if (buffer_control == 1'b1)
         next = S_READ;  // if we have not filled the buffer, we transition to read;
       else next = S_WRITE;  // else transition to write
-      S_WRITE:
-      if (wr_ptr == write_end_addr) next = S_READ;  // check finished adding from the range of addresses
-      else next = S_END;
+      S_WRITE: begin
+        write = 1'b1;
+        w_addr = wr_ptr;
+        w_data = buff_result;
+        if (wr_ptr == write_end_addr) next = S_READ;  // check finished adding from the range of addresses
+        else next = S_END;
+      end
       S_END: next = S_END;  // remain in this state
     endcase
   end
@@ -90,7 +99,7 @@ module controller
         S_ADD: begin
           read <= 1'b0;
           // Assign operands based on buffer_control
-          if (!buffer_control) begin
+          if (buffer_control == 1'b0) begin
             op_a <= r_data;
           end else begin
             op_b <= r_data;
