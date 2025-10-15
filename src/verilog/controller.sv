@@ -28,7 +28,6 @@ module controller
 
     input logic [MEM_WORD_SIZE-1:0] buff_result
 );
-  logic done_writes;  // flag to see if writing is done
   logic [ADDR_W-1:0]
       rd_ptr, wr_ptr;  // register to remember where we are reading from and writing to
 
@@ -55,7 +54,7 @@ module controller
         next = S_READ;  // if we have not filled the buffer, we transition to read;
       else next = S_WRITE;  // else transition to write
       S_WRITE:
-      if (!done_writes) next = S_READ;  // check finished adding from the range of addresses
+      if (wr_ptr == write_end_addr) next = S_READ;  // check finished adding from the range of addresses
       else next = S_END;
       S_END: next = S_END;  // remain in this state
     endcase
