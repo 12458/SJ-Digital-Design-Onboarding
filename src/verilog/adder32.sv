@@ -17,7 +17,7 @@ module adder32 import calculator_pkg::*; (
     genvar i;
 
     generate
-        for (i = 0; i < DATA_W; i = i + 1) begin
+        for (i = 0; i < DATA_W; i = i + 1) begin : gen_rca
             full_adder fa1 (
                 .a (a_i[i]),
                 .b (b_i[i]),
